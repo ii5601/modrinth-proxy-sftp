@@ -30,12 +30,12 @@ export async function POST(request) {
 
   const user = await authenticateUser(username, password)
   if (!user) {
-    recordLoginFailure(ip)
+    await recordLoginFailure(ip)
     await recordLoginNameFailure(username)
     return Response.json({ error: 'invalid' }, { status: 401 })
   }
 
-  clearLoginFailures(ip)
+  await clearLoginFailures(ip)
   await clearLoginNameFailures(username)
   await startSession(user.id)
   if (body?.linkHeld) await linkHeldIdentity(user.id)
