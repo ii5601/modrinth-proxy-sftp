@@ -90,6 +90,14 @@ function mkdir(sftp, remotePath) {
   })
 }
 
+async function mkdirp(sftp, remotePath) {
+  let current = '/'
+  for (const part of remotePath.split('/').filter(Boolean)) {
+    current = path.posix.join(current, part)
+    await mkdir(sftp, current)
+  }
+}
+
 function openRemoteFile(sftp, remotePath) {
   return sftp.createWriteStream(remotePath, { flags: 'w', mode: 0o600 })
 }
@@ -226,7 +234,7 @@ export async function POST(request) {
     const root = path.posix.normalize(process.env.SFTP_REMOTE_DIR || '/')
     if (!root.startsWith('/')) return Response.json({ error: 'invalid_remote_directory' }, { status: 500 })
     const userDirectory = path.posix.join(root, `user-${Number(user.id)}`)
-    await mkdir(connection.sftp, userDirectory)
+    await mkdirp(connection.sftp, userDirectory)
 
     let bytes = 0
     let remoteFile
