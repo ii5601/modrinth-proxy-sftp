@@ -1,7 +1,7 @@
 import { Client } from 'ssh2'
 import { Zip, ZipPassThrough } from 'fflate'
 import { PassThrough, Readable, Transform } from 'node:stream'
-import { finished, pipeline } from 'node:stream/promises'
+import { pipeline } from 'node:stream/promises'
 import path from 'node:path'
 import { getSessionUser, isSameOrigin } from '@/lib/auth'
 import { MODRINTH_CDN_HOST, MODRINTH_USER_AGENT } from '@/lib/modrinth'
@@ -123,8 +123,7 @@ async function uploadSingle(sftp, file, signal) {
 async function uploadZip(sftp, files, remotePath, signal) {
   const output = new PassThrough({ highWaterMark: 1024 * 1024 })
   const remote = openRemoteFile(sftp, remotePath)
-  output.pipe(remote)
-  const completion = finished(remote)
+  const completion = pipeline(output, remote, { signal })
   let pendingDrain = null
   let zipError = null
   const zip = new Zip((error, chunk, final) => {
