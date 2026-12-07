@@ -12,6 +12,7 @@ import { isAdmin } from '@/lib/admins'
 import { pixelBadgeOf } from '@/lib/kittenPets'
 import { SITE_ORIGIN } from '@/lib/site'
 import DownloadHistoryTracker from "./components/DownloadHistoryTracker"
+import SftpQueueWidget from './components/SftpQueueWidget'
 import ClickCounter from "./components/ClickCounter"
 import GameProfileSync from './components/GameProfileSync'
 import FestiveScoreSync from './components/FestiveScoreSync'
@@ -242,6 +243,7 @@ export default async function RootLayout({ children }) {
             </div>
           </nav>
           <DisclaimerBadge />
+          <SftpQueueWidget />
           <main className="container flex-1">
             {children}
           </main>
