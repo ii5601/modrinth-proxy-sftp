@@ -21,22 +21,22 @@ export async function POST(request) {
 
   const body = await request.json().catch(() => null)
   if (body?.website) return Response.json({ error: 'invalid' }, { status: 401 })
-  if (!verifyCaptcha(body?.captcha, 'login', ip)) return Response.json({ error: 'captcha' }, { status: 400 })
+  if (!(await verifyCaptcha(body?.captcha, 'login', ip))) return Response.json({ error: 'captcha' }, { status: 400 })
 
   const username = typeof body?.username === 'string' ? body.username.trim().slice(0, 64) : ''
   const password = typeof body?.password === 'string' ? body.password.slice(0, 256) : ''
 
-  if (loginNameLocked(username)) return Response.json({ error: 'rate_limit' }, { status: 429 })
+  if (await loginNameLocked(username)) return Response.json({ error: 'rate_limit' }, { status: 429 })
 
   const user = await authenticateUser(username, password)
   if (!user) {
     recordLoginFailure(ip)
-    recordLoginNameFailure(username)
+    await recordLoginNameFailure(username)
     return Response.json({ error: 'invalid' }, { status: 401 })
   }
 
   clearLoginFailures(ip)
-  clearLoginNameFailures(username)
+  await clearLoginNameFailures(username)
   await startSession(user.id)
   if (body?.linkHeld) await linkHeldIdentity(user.id)
   return Response.json({ user: { username: user.username } })
