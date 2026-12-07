@@ -12,8 +12,8 @@ const FIELDS = {
 
 export const dynamic = 'force-dynamic'
 
-function snapshot(user) {
-  const { chosen } = getGameProfile(user.id)
+async function snapshot(user) {
+  const { chosen } = await getGameProfile(user.id)
   return {
     account: user.id,
     profile: Object.fromEntries(Object.entries(FIELDS).map(([name, [key]]) => [name, chosen[key] || ''])),
@@ -23,7 +23,7 @@ function snapshot(user) {
 export async function GET() {
   const user = await getSessionUser()
   if (!user) return Response.json({ error: 'unauthorized' }, { status: 401 })
-  return Response.json(snapshot(user))
+  return Response.json(await snapshot(user))
 }
 
 export async function POST(request) {
@@ -39,12 +39,12 @@ export async function POST(request) {
   const incoming = body?.import
   if (!incoming || typeof incoming !== 'object') return Response.json({ error: 'bad_request' }, { status: 400 })
 
-  const { chosen } = getGameProfile(user.id)
+  const { chosen } = await getGameProfile(user.id)
   const changes = {}
   for (const [name, [key, valid]] of Object.entries(FIELDS)) {
     const value = incoming[name]
     if (typeof value === 'string' && value && !chosen[key] && valid(value)) changes[key] = value
   }
-  if (Object.keys(changes).length > 0) setGameProfile(user.id, changes)
+  if (Object.keys(changes).length > 0) await setGameProfile(user.id, changes)
   return Response.json(snapshot(user))
 }
