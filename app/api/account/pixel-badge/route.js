@@ -15,8 +15,8 @@ export async function POST(request) {
     return Response.json({ error: 'rate' }, { status: 429, headers: NO_STORE })
   }
   const body = await request.json().catch(() => null)
-  if (!body || !Object.hasOwn(body, 'choice') || !setPixelBadge(user.id, body.choice)) {
+  if (!body || !Object.hasOwn(body, 'choice') || !await setPixelBadge(user.id, body.choice)) {
     return Response.json({ error: 'bad_request' }, { status: 400, headers: NO_STORE })
   }
-  return Response.json(readPixelBadge(user.id), { headers: NO_STORE })
+  return Response.json(await readPixelBadge(user.id), { headers: NO_STORE })
 }
