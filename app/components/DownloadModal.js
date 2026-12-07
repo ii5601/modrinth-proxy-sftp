@@ -652,6 +652,19 @@ export default function DownloadModal({ mod, versions, contentType = 'mods', mut
     }
   }
 
+  const handleAddToSftpQueue = () => {
+    const files = getAllDownloadFiles()
+    if (!files.length) return
+    window.dispatchEvent(new CustomEvent('modrinth-sftp-queue-add', {
+      detail: {
+        title: `${mod?.title || mod?.slug || 'Modrinth'} · ${matchingVersion?.version_number || matchingVersion?.name || ''}`,
+        zipName: buildZipName(),
+        files,
+      },
+    }))
+    setIsOpen(false)
+  }
+
   const getLoaderName = (loader) => getLoaderDisplayName(loader)
 
   const downloadTooltipTitle =
@@ -948,29 +961,16 @@ export default function DownloadModal({ mod, versions, contentType = 'mods', mut
 
             </div>
 
-            {showBundleFooter && matchingVersion && matchingVersion.files && matchingVersion.files.length > 0 && (
+            {matchingVersion && installFiles.length > 0 && (
               <div className="border-t border-gray-200 p-4 pt-4 dark:border-[#2e3035]">
                 <div className="flex flex-col gap-2 p-2 min-[480px]:flex-row min-[480px]:flex-wrap min-[480px]:justify-end">
-                  <DownloadFooterButton
-                    onClick={handleDownloadZip}
-                    loading={zipLoading}
-                    disabled={depsZipLoading}
-                    tooltip={zipDownloadTooltip}
-                    tooltipSide="top"
-                  >
-                    {t('dl.zipAll')}
-                  </DownloadFooterButton>
-                  <DownloadFooterButton
-                    variant="primary"
-                    onClick={handleDownloadWithDeps}
-                    loading={depsZipLoading}
-                    disabled={zipLoading}
-                    loadingLabel={t('dl.loading')}
-                    tooltip={depsDownloadTooltip}
-                    tooltipSide="top"
-                  >
-                    {t('dl.seqAll')}
-                  </DownloadFooterButton>
+                  {showBundleFooter && (
+                    <>
+                      <DownloadFooterButton onClick={handleDownloadZip} loading={zipLoading} disabled={depsZipLoading} tooltip={zipDownloadTooltip} tooltipSide="top">{t('dl.zipAll')}</DownloadFooterButton>
+                      <DownloadFooterButton variant="primary" onClick={handleDownloadWithDeps} loading={depsZipLoading} disabled={zipLoading} loadingLabel={t('dl.loading')} tooltip={depsDownloadTooltip} tooltipSide="top">{t('dl.seqAll')}</DownloadFooterButton>
+                    </>
+                  )}
+                  <DownloadFooterButton onClick={handleAddToSftpQueue} className="border border-emerald-500/30 bg-emerald-500/10! text-emerald-700! dark:text-emerald-300!" tooltip="Добавить выбранные файлы и зависимости в очередь передачи на SFTP" tooltipSide="top">Добавить в очередь</DownloadFooterButton>
                 </div>
               </div>
             )}
