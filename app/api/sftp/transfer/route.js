@@ -4,6 +4,7 @@ import { PassThrough, Readable, Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import path from 'node:path'
 import { getSessionUser, isSameOrigin } from '@/lib/auth'
+import { getOwnedSftpProfile } from '@/lib/sftpProfiles'
 import { MODRINTH_CDN_HOST, MODRINTH_USER_AGENT } from '@/lib/modrinth'
 import { countDownload } from '@/lib/downloadCounter'
 import { checkRateLimit, getClientIp } from '@/lib/rateLimit'
@@ -36,34 +37,29 @@ function normalizeUrl(value) {
   }
 }
 
-function expectedFingerprint() {
-  return String(process.env.SFTP_HOST_FINGERPRINT || '').replace(/^SHA256:/i, '').replace(/=+$/, '')
-}
-
-function connectSftp() {
-  const host = process.env.SFTP_HOST
-  const username = process.env.SFTP_USERNAME
-  const fingerprint = expectedFingerprint()
-  if (!host || !username || !fingerprint) throw new Error('sftp_not_configured')
+function connectSftp(profile) {
+  const { secret } = profile
+  const fingerprint = String(profile.fingerprint || '').replace(/^SHA256:/i, '').replace(/=+$/, '')
+  if (!profile.host || !profile.username || !fingerprint || !secret) throw new Error('sftp_profile_invalid')
 
   const client = new Client()
   const config = {
-    host,
-    port: Number(process.env.SFTP_PORT || 22),
-    username,
+    host: profile.host,
+    port: Number(profile.port || 22),
+    username: profile.username,
     readyTimeout: 15_000,
     keepaliveInterval: 10_000,
     hostHash: 'sha256',
     hostVerifier: (hash) => String(hash).replace(/=+$/, '') === fingerprint,
   }
 
-  if (process.env.SFTP_PRIVATE_KEY_BASE64) {
-    config.privateKey = Buffer.from(process.env.SFTP_PRIVATE_KEY_BASE64, 'base64')
-    if (process.env.SFTP_PRIVATE_KEY_PASSPHRASE) config.passphrase = process.env.SFTP_PRIVATE_KEY_PASSPHRASE
-  } else if (process.env.SFTP_PASSWORD) {
-    config.password = process.env.SFTP_PASSWORD
+  if (profile.authType === 'private_key' && typeof secret.privateKey === 'string') {
+    config.privateKey = Buffer.from(secret.privateKey, 'utf8')
+    if (secret.passphrase) config.passphrase = secret.passphrase
+  } else if (profile.authType === 'password' && typeof secret.password === 'string') {
+    config.password = secret.password
   } else {
-    throw new Error('sftp_auth_not_configured')
+    throw new Error('sftp_profile_auth_invalid')
   }
 
   return new Promise((resolve, reject) => {
@@ -227,11 +223,16 @@ export async function POST(request) {
   }
   if (!files.length) return Response.json({ error: 'empty_files' }, { status: 400 })
 
+  const profileId = typeof body.profileId === 'string' ? body.profileId : ''
+  if (!/^[0-9a-f-]{36}$/i.test(profileId)) return Response.json({ error: 'profile_required' }, { status: 400 })
+
   const abort = AbortSignal.timeout(DEADLINE_MS)
   let connection
   try {
-    connection = await connectSftp()
-    const root = path.posix.normalize(process.env.SFTP_REMOTE_DIR || '/')
+    const profile = await getOwnedSftpProfile(user.id, profileId)
+    if (!profile) return Response.json({ error: 'profile_not_found' }, { status: 404 })
+    connection = await connectSftp(profile)
+    const root = path.posix.normalize(profile.remoteDir || '/')
     if (!root.startsWith('/')) return Response.json({ error: 'invalid_remote_directory' }, { status: 500 })
     const userDirectory = path.posix.join(root, `user-${Number(user.id)}`)
     await mkdirp(connection.sftp, userDirectory)
@@ -249,9 +250,9 @@ export async function POST(request) {
     for (const file of files) countDownload(file.url, ip)
     return Response.json({ ok: true, files: files.length, bytes, remoteFile })
   } catch (error) {
-    const known = ['sftp_not_configured', 'sftp_auth_not_configured', 'modrinth_fetch_failed', 'files_too_large', 'transfer_timeout']
+    const known = ['sftp_profile_invalid', 'sftp_profile_auth_invalid', 'modrinth_fetch_failed', 'files_too_large', 'transfer_timeout']
     const message = known.includes(error?.message) ? error.message : 'sftp_transfer_failed'
-    const status = message.includes('configured') ? 503 : message === 'files_too_large' ? 413 : 502
+    const status = message === 'files_too_large' ? 413 : message.startsWith('sftp_profile') ? 400 : 502
     return Response.json({ error: message }, { status })
   } finally {
     connection?.client.end()
