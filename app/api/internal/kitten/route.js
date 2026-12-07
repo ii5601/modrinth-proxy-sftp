@@ -10,7 +10,7 @@ export async function POST(request) {
   const body = await request.json().catch(() => null)
   const user = await getUserBySessionToken(body?.token)
   if (!user) return Response.json({ pets: null })
-  const pets = body?.add ? addKittenPets(user.id, body.add) : readKittenPets(user.id)
+  const pets = body?.add ? await addKittenPets(user.id, body.add) : await readKittenPets(user.id)
   const grumpy = isGrumpyKitten(user.id)
   return Response.json({ ...kittenProgress(pets), name: user.username, ...(grumpy && { grumpy }) })
 }
