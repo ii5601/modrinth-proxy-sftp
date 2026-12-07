@@ -405,7 +405,9 @@ export default async function AccountPage(props) {
   const collectionPage = collection
     ? paginate(typeFilter ? collection.items.filter((row) => row.project_type === typeFilter) : collection.items, requestedPage)
     : null
-  const pixel = { pets: readKittenPets(user.id), grumpy: isGrumpyKitten(user.id) }
+  const pixel = { pets: await readKittenPets(user.id), grumpy: isGrumpyKitten(user.id) }
+  const scores = await new AccountFestiveScore().read(user.id)
+  const rarity = tab === 'pixel' ? await readKittenRarityShares(user.id, pixel.pets) : null
   const counts = {
     updates: updates.length,
     favorites: favorites.length,
@@ -514,7 +516,7 @@ export default async function AccountPage(props) {
 
       <section className="min-w-0 flex-1 rounded-2xl card-glass bg-modrinth-dark p-4 md:p-5 lg:self-start">
         {tab === 'home' ? (
-          <AccountHome user={user} scores={new AccountFestiveScore().read(user.id)} festive={!user.hide_festive} pixel={pixel} t={t} locale={locale} />
+          <AccountHome user={user} scores={scores} festive={!user.hide_festive} pixel={pixel} t={t} locale={locale} />
         ) : null}
         {tab === 'favorites' && favorites.length > 0 ? (
           <TypeFilter items={typeItems(favoritesByType, favorites.length, t)} active={typeFilter || ''} tab="favorites" />
@@ -538,7 +540,7 @@ export default async function AccountPage(props) {
             pets={pixel.pets}
             grumpy={pixel.grumpy}
             chapter={searchParams?.type || ''}
-            rarity={readKittenRarityShares(user.id, pixel.pets)}
+            rarity={rarity}
             username={user.username}
             badgeChoice={user.pixel_badge ?? null}
           />
