@@ -1,6 +1,7 @@
 import { isSameOrigin, registerUser, startSession, validateCredentials } from '@/lib/auth'
 import { recordSignup, signupAllowed, verifyCaptcha } from '@/lib/captcha'
 import { checkRateLimit, getClientIp } from '@/lib/rateLimit'
+import { verifyTurnstile } from '@/lib/turnstile'
 
 const RATE_LIMIT = { limit: 10, windowMs: 60 * 60 * 1000 }
 
@@ -13,6 +14,7 @@ export async function POST(request) {
 
   const body = await request.json().catch(() => null)
   if (body?.website) return Response.json({ error: 'forbidden' }, { status: 403 })
+  if (!(await verifyTurnstile(body?.turnstileToken, ip))) return Response.json({ error: 'captcha' }, { status: 400 })
   if (!(await signupAllowed(ip))) return Response.json({ error: 'signup_limit' }, { status: 429 })
   if (!(await verifyCaptcha(body?.captcha, 'register', ip))) return Response.json({ error: 'captcha' }, { status: 400 })
 
