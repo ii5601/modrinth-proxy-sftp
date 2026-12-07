@@ -13,8 +13,8 @@ export async function POST(request) {
 
   const body = await request.json().catch(() => null)
   if (body?.website) return Response.json({ error: 'forbidden' }, { status: 403 })
-  if (!signupAllowed(ip)) return Response.json({ error: 'signup_limit' }, { status: 429 })
-  if (!verifyCaptcha(body?.captcha, 'register', ip)) return Response.json({ error: 'captcha' }, { status: 400 })
+  if (!(await signupAllowed(ip))) return Response.json({ error: 'signup_limit' }, { status: 429 })
+  if (!(await verifyCaptcha(body?.captcha, 'register', ip))) return Response.json({ error: 'captcha' }, { status: 400 })
 
   const username = typeof body?.username === 'string' ? body.username.trim() : ''
   const password = body?.password
@@ -24,7 +24,7 @@ export async function POST(request) {
   const user = await registerUser(username, password)
   if (!user) return Response.json({ error: 'taken' }, { status: 409 })
 
-  recordSignup(ip)
+  await recordSignup(ip)
   await startSession(user.id)
   return Response.json({ user: { username: user.username } })
 }
