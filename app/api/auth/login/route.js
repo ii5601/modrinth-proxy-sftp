@@ -9,6 +9,7 @@ import {
 } from '@/lib/captcha'
 import { linkHeldIdentity } from '@/lib/externalAccounts'
 import { checkRateLimit, getClientIp } from '@/lib/rateLimit'
+import { verifyTurnstile } from '@/lib/turnstile'
 
 const RATE_LIMIT = { limit: 10, windowMs: 10 * 60 * 1000 }
 
@@ -21,6 +22,7 @@ export async function POST(request) {
 
   const body = await request.json().catch(() => null)
   if (body?.website) return Response.json({ error: 'invalid' }, { status: 401 })
+  if (!(await verifyTurnstile(body?.turnstileToken, ip))) return Response.json({ error: 'captcha' }, { status: 400 })
   if (!(await verifyCaptcha(body?.captcha, 'login', ip))) return Response.json({ error: 'captcha' }, { status: 400 })
 
   const username = typeof body?.username === 'string' ? body.username.trim().slice(0, 64) : ''
