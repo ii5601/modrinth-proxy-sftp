@@ -40,13 +40,13 @@ export async function POST(request) {
   const body = await request.json().catch(() => null)
   const found = await lookupMinecraftProfile(body?.name)
   if (found.error) return fail(found.error)
-  return Response.json({ name: found.profile.name, avatar: setUserAvatar(user.id, found.profile) })
+  return Response.json({ name: found.profile.name, avatar: await setUserAvatar(user.id, found.profile) })
 }
 
 export async function DELETE(request) {
   const { user, response } = await guard(request)
   if (response) return response
 
-  setUserAvatar(user.id, null)
+  await setUserAvatar(user.id, null)
   return Response.json({ avatar: null })
 }
