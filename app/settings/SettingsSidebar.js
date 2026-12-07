@@ -74,7 +74,7 @@ export default function SettingsSidebar({ signedIn, onNavigate }) {
                   <NavItem
                     key={item.href}
                     href={item.href}
-                    label={t(item.labelKey)}
+                    label={item.label || t(item.labelKey)}
                     icon={item.icon}
                     active={pathname === item.href}
                     pillId={pillId}
