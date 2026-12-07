@@ -74,7 +74,7 @@ export async function POST(request) {
   if (hasQuietWindow) await setQuietWindow(user.id, body.quietFrom, body.quietTo)
 
   for (const [key, value] of booleans) {
-    if (key === 'telegram') setTelegramNotify(user.id, value, await getRequestLocale())
+    if (key === 'telegram') await setTelegramNotify(user.id, value, await getRequestLocale())
     else if (key === 'discord') {
       const result = await setDiscordNotify(user.id, value, await getRequestLocale())
       if (result !== 'ok') return Response.json({ error: `discord_${result}` }, { status: 409 })
