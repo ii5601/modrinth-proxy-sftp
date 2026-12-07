@@ -68,17 +68,17 @@ export async function POST(request) {
   if (booleans.length === 0 && !unmuteAll && !hasProfile && !hasTimezone && !hasQuietWindow && !hasChannels) {
     return Response.json({ error: 'bad_request' }, { status: 400 })
   }
-  if (hasChannels) setUpdateChannels(user.id, body.updateChannels)
-  if (hasProfile) setGameProfile(user.id, profile)
-  if (hasTimezone) setUserTimezone(user.id, body.timezone)
-  if (hasQuietWindow) setQuietWindow(user.id, body.quietFrom, body.quietTo)
+  if (hasChannels) await setUpdateChannels(user.id, body.updateChannels)
+  if (hasProfile) await setGameProfile(user.id, profile)
+  if (hasTimezone) await setUserTimezone(user.id, body.timezone)
+  if (hasQuietWindow) await setQuietWindow(user.id, body.quietFrom, body.quietTo)
 
   for (const [key, value] of booleans) {
     if (key === 'telegram') setTelegramNotify(user.id, value, await getRequestLocale())
     else if (key === 'discord') {
       const result = await setDiscordNotify(user.id, value, await getRequestLocale())
       if (result !== 'ok') return Response.json({ error: `discord_${result}` }, { status: 409 })
-    } else setAccountPreference(user.id, key, value)
+    } else await setAccountPreference(user.id, key, value)
     if (key === 'newsBadge') await setNewsBadgeCookie(value)
     if (key === 'festive') await setFestiveCookie(value)
     if (key === 'calm') await setCalmCookie(value)
