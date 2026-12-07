@@ -46,5 +46,5 @@ export async function POST(request) {
     if (typeof value === 'string' && value && !chosen[key] && valid(value)) changes[key] = value
   }
   if (Object.keys(changes).length > 0) await setGameProfile(user.id, changes)
-  return Response.json(snapshot(user))
+  return Response.json(await snapshot(user))
 }
