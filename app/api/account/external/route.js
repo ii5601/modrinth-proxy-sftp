@@ -16,7 +16,7 @@ export async function DELETE(request) {
   if (!rate.ok) return Response.json({ error: 'rate_limit' }, { status: 429 })
 
   const body = await request.json().catch(() => null)
-  const result = unlinkExternal(body?.provider, user.id)
+  const result = await unlinkExternal(body?.provider, user.id)
   if (result === 'ok') return Response.json({ ok: true })
   if (result === 'last') return Response.json({ error: 'last' }, { status: 409 })
   return Response.json({ error: 'bad_request' }, { status: 400 })
