@@ -17,6 +17,6 @@ export async function POST(request) {
   const rate = checkRateLimit(`account-username:${user.id}`, RATE_LIMIT)
   if (!rate.ok) return Response.json({ error: 'rate_limit' }, { status: 429 })
 
-  if (!renameUser(user.id, username)) return Response.json({ error: 'taken' }, { status: 409 })
+  if (!(await renameUser(user.id, username))) return Response.json({ error: 'taken' }, { status: 409 })
   return Response.json({ user: { username } })
 }
