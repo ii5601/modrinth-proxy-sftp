@@ -82,6 +82,39 @@ export async function POST(request) {
   }
 }
 
+export async function PATCH(request) {
+  if (!isSameOrigin(request)) return Response.json({ error: 'forbidden' }, { status: 403 })
+  const user = await getSessionUser()
+  if (!user) return Response.json({ error: 'unauthorized' }, { status: 401 })
+  const body = await request.json().catch(() => null)
+  const id = body?.id
+  if (typeof id !== 'string' || !/^[0-9a-f-]{36}$/i.test(id)) return Response.json({ error: 'invalid_id' }, { status: 400 })
+  try {
+    await ensureSftpSchema()
+    const db = getSftpPool()
+    const client = await db.connect()
+    try {
+      await client.query('BEGIN')
+      const found = await client.query('SELECT id FROM sftp_profiles WHERE id = $1 AND user_id = $2', [id, user.id])
+      if (!found.rowCount) {
+        await client.query('ROLLBACK')
+        return Response.json({ error: 'not_found' }, { status: 404 })
+      }
+      await client.query('UPDATE sftp_profiles SET is_default = FALSE WHERE user_id = $1', [user.id])
+      await client.query('UPDATE sftp_profiles SET is_default = TRUE, updated_at = NOW() WHERE id = $1 AND user_id = $2', [id, user.id])
+      await client.query('COMMIT')
+      return Response.json({ ok: true })
+    } catch (error) {
+      await client.query('ROLLBACK')
+      throw error
+    } finally {
+      client.release()
+    }
+  } catch {
+    return Response.json({ error: 'sftp_storage_unavailable' }, { status: 503 })
+  }
+}
+
 export async function DELETE(request) {
   if (!isSameOrigin(request)) return Response.json({ error: 'forbidden' }, { status: 403 })
   const user = await getSessionUser()
