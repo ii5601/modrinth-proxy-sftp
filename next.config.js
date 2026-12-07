@@ -67,6 +67,8 @@ const withPWA = require('@ducanh2912/next-pwa').default({
 })
 
 const nextConfig = {
+  // ssh2 contains native optional binaries (.node); keep it external to Webpack bundles.
+  serverExternalPackages: ['ssh2'],
   distDir: process.env.NEXT_DIST_DIR || '.next',
   basePath: '',
   compress: false,
