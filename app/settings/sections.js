@@ -47,6 +47,11 @@ export const SETTINGS_GROUPS = [
         icon: ['M12 8v4l3 2M3.05 11a9 9 0 1 1 .5 4M3 4v5h5'],
       },
       {
+        href: '/settings/sftp',
+        label: 'SFTP',
+        icon: ['M3 7h18M5 7v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7M8 11h8M8 15h5'],
+      },
+      {
         href: '/settings/security',
         labelKey: 'sn.security',
         icon: ['M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10'],
