@@ -16,7 +16,7 @@ function reply(user, pets) {
 export async function GET() {
   const user = await getSessionUser()
   if (!user) return Response.json({ pets: null }, { headers: NO_STORE })
-  return reply(user, readKittenPets(user.id))
+  return reply(user, await readKittenPets(user.id))
 }
 
 export async function POST(request) {
@@ -25,7 +25,7 @@ export async function POST(request) {
   if (!user) return Response.json({ pets: null }, { headers: NO_STORE })
   if (isGrumpyKitten(user.id)) return reply(user, 0)
   const rate = checkRateLimit(`kitten-pets:${user.id}`, RATE_LIMIT)
-  if (!rate.ok) return reply(user, readKittenPets(user.id))
+  if (!rate.ok) return reply(user, await readKittenPets(user.id))
   const body = await request.json().catch(() => null)
-  return reply(user, addKittenPets(user.id, body?.add))
+  return reply(user, await addKittenPets(user.id, body?.add))
 }
