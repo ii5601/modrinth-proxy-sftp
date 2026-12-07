@@ -12,6 +12,7 @@ import { useCaptcha } from './useCaptcha'
 import GuardKitten from './GuardKitten'
 import PasswordInput, { FieldIcon, fieldInputClass, PasswordStrength } from '../components/PasswordInput'
 import { randomNickname } from '@/lib/nickname'
+import { useTurnstile } from './useTurnstile'
 
 const INSERT_PATH = 'M9 10l-5 5 5 5M20 4v7a4 4 0 0 1-4 4H4'
 const DICE_PATH ='M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM8.5 8.5h.01M15.5 8.5h.01M12 12h.01M8.5 15.5h.01M15.5 15.5h.01'
@@ -94,6 +95,7 @@ export default function AuthCard({ github = false, telegram = null, discord = fa
   const [done, setDone] = useState(false)
   const [website, setWebsite] = useState('')
   const captcha = useCaptcha(mode)
+  const turnstile = useTurnstile()
 
   const query = next ? `?next=${encodeURIComponent(next)}` : ''
 
@@ -158,6 +160,10 @@ export default function AuthCard({ github = false, telegram = null, discord = fa
   const submit = async (event) => {
     event.preventDefault()
     if (busy || done) return
+    if (!turnstile.token) {
+      fail('account.errCaptcha')
+      return
+    }
     setBusy(true)
     setError((prev) => ({ text: '', id: prev.id }))
     try {
@@ -170,6 +176,7 @@ export default function AuthCard({ github = false, telegram = null, discord = fa
           password,
           website,
           captcha: proof,
+          turnstileToken: turnstile.token,
           linkHeld: Boolean(held) && !isRegister,
         }),
       })
@@ -182,9 +189,11 @@ export default function AuthCard({ github = false, telegram = null, discord = fa
       const data = await response.json().catch(() => null)
       fail(data ? ERROR_KEYS[data.error] || 'account.errGeneric' : 'account.errShield')
       captcha.prepare()
+      turnstile.reset()
     } catch {
       fail('account.errShield')
       captcha.prepare()
+      turnstile.reset()
     } finally {
       setBusy(false)
     }
@@ -454,6 +463,8 @@ export default function AuthCard({ github = false, telegram = null, discord = fa
                     {isRegister ? <PasswordStrength password={password} /> : null}
                   </label>
 
+                  <div ref={turnstile.containerRef} className="min-h-[65px]" aria-label="Cloudflare Turnstile" />
+
                   <input
                     type="text"
                     name="website"
@@ -483,7 +494,7 @@ export default function AuthCard({ github = false, telegram = null, discord = fa
 
                   <motion.button
                     type="submit"
-                    disabled={busy || done || !username || !password}
+                    disabled={busy || done || !username || !password || !turnstile.token}
                     whileHover={reduceMotion ? undefined : { scale: 1.015 }}
                     whileTap={reduceMotion ? undefined : { scale: 0.98 }}
                     className="relative flex w-full items-center justify-center gap-2 overflow-hidden rounded-xl bg-modrinth-green px-5 py-3 text-sm font-bold text-black shadow-[0_8px_24px_-8px_rgba(var(--color-green-rgb),0.7)] transition-opacity disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none"
