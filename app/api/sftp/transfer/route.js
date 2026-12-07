@@ -1,7 +1,7 @@
 import { Client } from 'ssh2'
 import { Zip, ZipPassThrough } from 'fflate'
-import { PassThrough, Readable } from 'node:stream'
-import { finished } from 'node:stream/promises'
+import { PassThrough, Readable, Transform } from 'node:stream'
+import { finished, pipeline } from 'node:stream/promises'
 import path from 'node:path'
 import { getSessionUser, isSameOrigin } from '@/lib/auth'
 import { MODRINTH_CDN_HOST, MODRINTH_USER_AGENT } from '@/lib/modrinth'
@@ -108,10 +108,16 @@ async function fetchFile(file, signal) {
 async function uploadSingle(sftp, file, signal) {
   const response = await fetchFile(file, signal)
   const remote = openRemoteFile(sftp, file.filename)
-  const completion = finished(remote)
-  await Readable.fromWeb(response.body).pipe(remote)
-  await completion
-  return Number(response.headers.get('content-length') || 0)
+  let total = 0
+  const limiter = new Transform({
+    transform(chunk, encoding, callback) {
+      total += chunk.length
+      if (total > MAX_TOTAL_BYTES) callback(new Error('files_too_large'))
+      else callback(null, chunk)
+    },
+  })
+  await pipeline(Readable.fromWeb(response.body), limiter, remote, { signal })
+  return total
 }
 
 async function uploadZip(sftp, files, remotePath, signal) {
