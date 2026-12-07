@@ -42,52 +42,54 @@ function publicUser(user) {
   return { id: user.id, username: user.username, mcName: user.mc_name || null, avatar: absoluteAvatarUrl(userAvatarUrl(user)) }
 }
 
-function issue(userId) {
-  const session = createSession(userId)
-  return Response.json({ ...session, user: publicUser(getUserBySessionToken(session.token)) })
+async function issue(userId) {
+  const session = await createSession(userId)
+  const user = await getUserBySessionToken(session.token)
+  if (!user) return fail('session', 500)
+  return Response.json({ ...session, user: publicUser(user) })
 }
 
 async function login(body, ip) {
   if (!checkRateLimit(`auth-login:${ip}`, LIMITS.login).ok) return fail('rate_limit', 429)
   if (body?.website) return fail('invalid', 401)
-  if (!verifyCaptcha(body?.captcha, 'login', ip)) return fail('captcha', 400)
+  if (!(await verifyCaptcha(body?.captcha, 'login', ip))) return fail('captcha', 400)
   const username = typeof body?.username === 'string' ? body.username.trim().slice(0, 64) : ''
   const password = typeof body?.password === 'string' ? body.password.slice(0, 256) : ''
-  if (loginNameLocked(username)) return fail('rate_limit', 429)
+  if (await loginNameLocked(username)) return fail('rate_limit', 429)
   const user = await authenticateUser(username, password)
   if (!user) {
-    recordLoginFailure(ip)
-    recordLoginNameFailure(username)
+    await recordLoginFailure(ip)
+    await recordLoginNameFailure(username)
     return fail('invalid', 401)
   }
-  clearLoginFailures(ip)
-  clearLoginNameFailures(username)
+  await clearLoginFailures(ip)
+  await clearLoginNameFailures(username)
   return issue(user.id)
 }
 
 async function register(body, ip) {
   if (!checkRateLimit(`auth-register:${ip}`, LIMITS.register).ok) return fail('rate_limit', 429)
   if (body?.website) return fail('forbidden', 403)
-  if (!signupAllowed(ip)) return fail('signup_limit', 429)
-  if (!verifyCaptcha(body?.captcha, 'register', ip)) return fail('captcha', 400)
+  if (!(await signupAllowed(ip))) return fail('signup_limit', 429)
+  if (!(await verifyCaptcha(body?.captcha, 'register', ip))) return fail('captcha', 400)
   const username = typeof body?.username === 'string' ? body.username.trim() : ''
   const invalid = validateCredentials(username, body?.password)
   if (invalid) return fail(invalid, 400)
   const user = await registerUser(username, body.password)
   if (!user) return fail('taken', 409)
-  recordSignup(ip)
+  await recordSignup(ip)
   return issue(user.id)
 }
 
-function rename(body) {
-  const user = getUserBySessionToken(body?.token)
+async function rename(body) {
+  const user = await getUserBySessionToken(body?.token)
   if (!user) return fail('unauthorized', 401)
   const username = typeof body?.username === 'string' ? body.username.trim() : ''
   if (!isValidUsername(username)) return fail('username', 400)
   if (username === user.username) return Response.json({ user: publicUser(user) })
   if (!checkRateLimit(`account-username:${user.id}`, LIMITS.rename).ok) return fail('rate_limit', 429)
-  if (!renameUser(user.id, username)) return fail('taken', 409)
-  return Response.json({ user: publicUser(getUserBySessionToken(body.token)) })
+  if (!(await renameUser(user.id, username))) return fail('taken', 409)
+  return Response.json({ user: publicUser(await getUserBySessionToken(body.token)) })
 }
 
 export async function POST(request, { params }) {
@@ -98,14 +100,14 @@ export async function POST(request, { params }) {
 
   if (action === 'captcha') {
     if (!checkRateLimit(`auth-captcha:${ip}`, LIMITS.captcha).ok) return fail('rate_limit', 429)
-    const captcha = createCaptcha(body?.mode, ip)
+    const captcha = await createCaptcha(body?.mode, ip)
     return captcha ? Response.json(captcha) : fail('bad_request', 400)
   }
   if (action === 'login') return login(body, ip)
   if (action === 'register') return register(body, ip)
   if (action === 'rename') return rename(body)
   if (action === 'logout') {
-    revokeSessionToken(body?.token)
+    await revokeSessionToken(body?.token)
     return Response.json({ ok: true })
   }
   return new Response(null, { status: 404 })
