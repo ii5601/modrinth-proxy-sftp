@@ -96,7 +96,7 @@ export default function AuthCard({ github = false, telegram = null, discord = fa
   const [done, setDone] = useState(false)
   const [website, setWebsite] = useState('')
   const captcha = useCaptcha(mode)
-  const turnstile = useTurnstile()
+  const turnstile = useTurnstile(captchaProvider === 'turnstile')
   const [captchaProvider, setCaptchaProvider] = useState('turnstile')
   const googleRecaptcha = useGoogleRecaptcha(captchaProvider === 'google')
   const captchaToken = captchaProvider === 'google' ? googleRecaptcha.token : turnstile.token
