@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 const SCRIPT_URL = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'
 
-export function useTurnstile() {
+export function useTurnstile(enabled = true) {
   const containerRef = useRef(null)
   const widgetIdRef = useRef(null)
   const [token, setToken] = useState('')
@@ -18,6 +18,7 @@ export function useTurnstile() {
 
   useEffect(() => {
     const siteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY
+    if (!enabled) return
     if (!siteKey || !containerRef.current) return
 
     let cancelled = false
@@ -58,7 +59,7 @@ export function useTurnstile() {
         widgetIdRef.current = null
       }
     }
-  }, [])
+  }, [enabled])
 
   return { containerRef, token, reset }
 }
