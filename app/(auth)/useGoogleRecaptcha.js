@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 const SCRIPT_URL = 'https://www.google.com/recaptcha/api.js?render=explicit'
 
-export function useGoogleRecaptcha() {
+export function useGoogleRecaptcha(enabled = true) {
   const containerRef = useRef(null)
   const widgetIdRef = useRef(null)
   const [token, setToken] = useState('')
@@ -19,6 +19,7 @@ export function useGoogleRecaptcha() {
 
   useEffect(() => {
     const siteKey = process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY
+    if (!enabled) return
     if (!siteKey || !containerRef.current) {
       setStatus('unconfigured')
       return
@@ -68,7 +69,7 @@ export function useGoogleRecaptcha() {
         widgetIdRef.current = null
       }
     }
-  }, [])
+  }, [enabled])
 
   return { containerRef, token, status, reset }
 }
